@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Travel Memory Map</title>
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14161f;--mute:#6b7184;--pin:#5b5bf0;--line:rgba(20,22,31,.09)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;color:var(--ink);background:#fff;font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(40vw 40vw at 85% 8%,rgba(120,130,255,.18),transparent 70%),radial-gradient(38vw 38vw at 6% 72%,rgba(255,140,190,.14),transparent 70%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;background-image:radial-gradient(circle at 0 0,rgba(80,90,120,.5) 1.3px,transparent 1.8px),linear-gradient(to right,rgba(110,120,150,.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(110,120,150,.14) 1px,transparent 1px);background-size:44px 44px}
+header{padding:calc(18px + env(safe-area-inset-top,0px)) 24px 14px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.22em;color:var(--mute);text-transform:uppercase}
+h1{font:500 clamp(28px,4vw,40px)/1.05 Fraunces,Georgia,serif;margin:4px 0 0;letter-spacing:-.02em}
+.count{font-size:12px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.glass{background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 40px rgba(40,50,100,.1),inset 0 1px 0 rgba(255,255,255,.9)}
+.frame{position:relative;flex:1;min-height:420px;margin:0 20px calc(20px + env(safe-area-inset-bottom,0px));padding:8px;border-radius:30px}
+#map{position:absolute;inset:8px;border-radius:23px;overflow:hidden}
+.tools{position:absolute;top:22px;right:22px;display:flex;gap:8px;z-index:5}
+.pill{font:inherit;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);padding:10px 18px;border-radius:999px;cursor:pointer;transition:transform .2s,background .2s}
+.pill:hover{transform:translateY(-1px);background:#fff}
+.pill.go{color:#fff;background:linear-gradient(135deg,#6e6eff,#4a4ae0);border:0;box-shadow:0 8px 22px rgba(91,91,240,.35)}
+.mkw{width:58px;height:64px;cursor:pointer}
+.mk{position:relative;width:54px;height:54px;padding:3px;margin:0 auto;background:#fff;border-radius:13px;box-shadow:0 8px 20px rgba(20,30,60,.35);transition:transform .2s;transform-origin:50% 120%}
+.mk::after{content:"";position:absolute;left:50%;bottom:-5px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+.mkw:hover .mk{transform:scale(1.12)}
+.mk img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.mk span{display:grid;place-items:center;height:100%;font-weight:600;color:var(--pin);background:rgba(91,91,240,.1);border-radius:10px}
+.jp .maplibregl-popup-content{padding:0;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 18px 50px rgba(30,40,90,.3);font:inherit;animation:rise .3s ease both}
+.jp .maplibregl-popup-tip{display:none}
+.jp .maplibregl-popup-close-button{font-size:20px;width:30px;height:30px;border-radius:50%;margin:8px;background:rgba(255,255,255,.85);color:var(--ink);z-index:2}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.strip img{flex:0 0 100%;height:190px;object-fit:cover;scroll-snap-align:start}
+.entry{padding:14px 18px 16px}
+.entry h3{font:500 22px/1.15 Fraunces,Georgia,serif;margin:2px 0 8px}
+.entry p{margin:0 0 12px;white-space:pre-wrap;font-size:14.5px;line-height:1.6;max-height:150px;overflow:auto}
+.sheet{position:absolute;top:72px;right:22px;width:min(340px,calc(100% - 44px));max-height:calc(100% - 94px);overflow:auto;padding:18px;border-radius:22px;z-index:6;opacity:0;pointer-events:none;transform:translateX(24px);transition:opacity .25s,transform .25s}
+.sheet.on{opacity:1;pointer-events:auto;transform:none}
+.sheet h2{font:600 18px Inter,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+label{display:block;font-size:12px;font-weight:500;color:var(--mute);margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:12px;padding:9px 12px;transition:border-color .2s,box-shadow .2s}
+input:focus,textarea:focus{outline:none;border-color:var(--pin);box-shadow:0 0 0 4px rgba(91,91,240,.15);background:#fff}
+textarea{min-height:90px;resize:vertical}
+.res button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;background:none;border:0;border-radius:10px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.res button:hover{background:rgba(91,91,240,.08)}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:52px;height:52px;object-fit:cover;border-radius:10px}
+.row{display:flex;gap:8px;margin-top:14px}
+.btn{font:inherit;font-size:13px;font-weight:500;color:var(--ink);background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer;transition:background .2s,transform .2s}
+.btn:hover{background:#fff;transform:translateY(-1px)}
+.btn.main{color:#fff;border:0;background:linear-gradient(135deg,#6e6eff,#4a4ae0);box-shadow:0 6px 18px rgba(91,91,240,.35)}
+.maplibregl-ctrl-group{border-radius:16px!important;overflow:hidden;box-shadow:0 8px 24px rgba(30,40,90,.18)!important}
+@media(max-width:600px){header{padding-inline:16px}.frame{margin-inline:10px}.pill{padding:9px 13px}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="eyebrow">Travel memory map</div><h1>My Journal</h1></div>
+  <div class="count" id="count"></div>
+</header>
+<div class="frame glass">
+  <div id="map"></div>
+  <div class="tools"><button class="pill glass" id="all">View all</button><button class="pill go" id="add">+ Add place</button></div>
+  <div class="sheet glass" id="sheet">
+    <h2 id="stitle">Add a place</h2>
+    <label for="name">Search for a place</label>
+    <input id="name" placeholder="e.g. Hoxton, London" autocomplete="off">
+    <div class="res" id="res"></div>
+    <div class="hint" id="hint">Press Enter to search, or click anywhere on the map to drop a pin.</div>
+    <label for="date">When</label><input id="date" placeholder="e.g. Sept 2026">
+    <label for="memory">Journal entry</label><textarea id="memory" placeholder="What do you want to remember?"></textarea>
+    <label for="photos">Photos</label><input id="photos" type="file" accept="image/*" multiple>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="row"><button class="btn main" id="save">Save</button><button class="btn" id="cancel">Cancel</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.status===204?null:r.json()};
+const JSONH={"Content-Type":"application/json"};
+
+let places=[],markers={},popup=null,editing=null,pending=[],picked=null,tmp=null;
+
+const map=new maplibregl.Map({container:"map",style:"https://tiles.openfreemap.org/styles/positron",center:[10,28],zoom:1.5,attributionControl:{compact:true}});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
+
+/* ---------- markers ---------- */
+function markerEl(p){
+  const w=document.createElement("div");w.className="mkw";
+  w.innerHTML=`<div class="mk">${p.photos[0]?`<img src="${p.photos[0]}" alt="">`:`<span>${esc((p.name||"•")[0])}</span>`}</div>`;
+  w.onclick=e=>{e.stopPropagation();openEntry(p.id)};
+  return w;
+}
+function draw(){
+  Object.values(markers).forEach(m=>m.remove());markers={};
+  places.forEach(p=>{markers[p.id]=new maplibregl.Marker({element:markerEl(p),anchor:"bottom"}).setLngLat([p.lon,p.lat]).addTo(map)});
+  $("count").textContent=places.length+(places.length===1?" saved place":" saved places");
+}
+function fitAll(){
+  if(!places.length)return;
+  const b=new maplibregl.LngLatBounds();places.forEach(p=>b.extend([p.lon,p.lat]));
+  map.fitBounds(b,{padding:90,maxZoom:12,duration:900});
+}
+$("all").onclick=()=>{popup&&popup.remove();fitAll()};
+
+/* ---------- journal entry popup ---------- */
+function openEntry(id){
+  const p=places.find(x=>x.id===id);if(!p)return;
+  popup&&popup.remove();
+  popup=new maplibregl.Popup({offset:[0,-70],maxWidth:"330px",className:"jp",focusAfterOpen:false})
+    .setLngLat([p.lon,p.lat])
+    .setHTML(`${p.photos.length?`<div class="strip">${p.photos.map(s=>`<img src="${s}" alt="">`).join("")}</div>`:""}
+      <div class="entry"><div class="eyebrow">${esc(p.date)}</div><h3>${esc(p.name)}</h3>
+      <p>${esc(p.memory||"No entry yet.")}</p>
+      <div class="row" style="margin-top:0"><button class="btn" data-a="edit">Edit</button><button class="btn" data-a="del">Delete</button></div></div>`)
+    .addTo(map);
+  const el=popup.getElement();
+  el.querySelector('[data-a="edit"]').onclick=()=>{popup.remove();openSheet(p)};
+  el.querySelector('[data-a="del"]').onclick=async function(){
+    if(!this.dataset.s){this.dataset.s=1;this.textContent="Tap again to delete";return}
+    try{await api(`/api/places/${p.id}`,{method:"DELETE"});places=places.filter(x=>x.id!==p.id);popup.remove();draw()}catch(e){this.textContent="Couldn’t delete"}
+  };
+  map.flyTo({center:[p.lon,p.lat],zoom:Math.max(map.getZoom(),11),offset:[0,150],speed:.9});
+}
+
+/* ---------- add / edit sheet ---------- */
+function setPicked(lat,lon){
+  picked={lat,lon};tmp&&tmp.remove();
+  tmp=new maplibregl.Marker({color:"#5b5bf0"}).setLngLat([lon,lat]).addTo(map);
+  $("hint").textContent="Pin set. Add your entry and save.";
+}
+function openSheet(p){
+  editing=p?p.id:null;pending=p?p.photos.slice():[];picked=p?{lat:p.lat,lon:p.lon}:null;
+  $("stitle").textContent=p?"Edit place":"Add a place";
+  $("name").value=p?p.name:"";$("date").value=p?p.date:"";$("memory").value=p?p.memory:"";$("res").innerHTML="";
+  $("hint").textContent="Press Enter to search, or click anywhere on the map to drop a pin.";
+  thumbs();$("sheet").classList.add("on");
+}
+function closeSheet(){$("sheet").classList.remove("on");tmp&&tmp.remove();tmp=null;editing=null}
+$("add").onclick=()=>openSheet(null);
+$("cancel").onclick=closeSheet;
+map.on("click",e=>{if($("sheet").classList.contains("on"))setPicked(e.lngLat.lat,e.lngLat.lng)});
+
+$("name").onkeydown=async e=>{
+  if(e.key!=="Enter")return;e.preventDefault();
+  const q=$("name").value.trim();if(!q)return;
+  $("hint").textContent="Searching…";
+  try{
+    const r=await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&q="+encodeURIComponent(q))).json();
+    $("res").innerHTML=r.map((x,i)=>`<button data-i="${i}">${esc(x.display_name)}</button>`).join("");
+    $("hint").textContent=r.length?"Pick a result:":"No results. Try another spelling, or click the map.";
+    $("res").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const x=r[b.dataset.i];setPicked(+x.lat,+x.lon);
+      $("name").value=x.display_name.split(",")[0];$("res").innerHTML="";
+      map.flyTo({center:[+x.lon,+x.lat],zoom:11});
+    });
+  }catch(_){$("hint").textContent="Search isn’t available. Click the map to drop a pin instead."}
+};
+
+function thumbs(){$("thumbs").innerHTML=pending.map(s=>`<img src="${s}" alt="">`).join("")}
+$("photos").onchange=async e=>{for(const f of e.target.files){try{pending.push(await shrink(f))}catch(_){}}e.target.value="";thumbs()};
+const shrink=f=>new Promise((res,rej)=>{
+  const r=new FileReader();r.onerror=rej;
+  r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
+    const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.75))};im.src=r.result};
+  r.readAsDataURL(f)});
+
+$("save").onclick=async()=>{
+  const name=$("name").value.trim();
+  if(!name){$("hint").textContent="Give the place a name.";return}
+  if(!picked){$("hint").textContent="Search for the place or click the map to set its location.";return}
+  const body={name,lat:picked.lat,lon:picked.lon,date:$("date").value.trim(),memory:$("memory").value.trim(),photos:pending.slice()};
+  $("save").disabled=true;
+  try{
+    const rec=await api(editing?`/api/places/${editing}`:"/api/places",{method:editing?"PUT":"POST",headers:JSONH,body:JSON.stringify(body)});
+    places=editing?places.map(p=>p.id===editing?rec:p):[...places,rec];
+    closeSheet();draw();openEntry(rec.id);
+  }catch(e){$("hint").textContent="Couldn’t save. Is the server running?"}
+  $("save").disabled=false;
+};
+
+api("/api/places").then(d=>{places=d;draw();map.once("load",fitAll);if(map.loaded())fitAll()}).catch(()=>{$("count").textContent="Couldn’t reach the server"});
+</script>
+</body>
+</html>
